@@ -83,11 +83,15 @@ namespace TorneoFifa.Models
         /// <exception cref="ArgumentException"></exception>
         public void EstablecerGanador(Participante ganador)
         {
-            // 1.- Comprobación de que el ganador es uno de los dos jugadores del partido
+            // 1.- NUEVO (resultados): si no tiene rival, el jugador 1 ya pasa directo
+            if (_jugador2 == null)
+                throw new ArgumentException($"ERROR: {_jugador1.NombreCompleto} pasa directo, no hay partido");
+
+            // 2.- Comprobación de que el ganador es uno de los dos jugadores del partido
             if (ganador != _jugador1 && ganador != _jugador2)
                 throw new ArgumentException("ERROR: El ganador debe ser uno de los jugadores del partido");
 
-            // 2.- Se guarda el ganador
+            // 3.- Se guarda el ganador
             _ganador = ganador;
         }
 

@@ -80,6 +80,10 @@ namespace TorneoFifa.Services
             if (inscritos > torneo.NumParticipantes)
                 throw new ArgumentException("ERROR: Hay más inscritos que plazas en el torneo");
 
+            // 2.1.- NUEVO (resultados): si ya hay resultados, no se puede volver a sortear
+            if (torneo.HayResultados())
+                throw new ArgumentException("ERROR: Ya hay resultados registrados, no se puede volver a sortear");
+
             // 3.- CASO 3: si los inscritos caben en la mitad de las plazas, sobra una ronda.
             //     Opción 1 de la pizarra (automático): se reajusta el torneo a R-1 rondas.
             //     Se repite por si sobran varias rondas (ej: 2 inscritos en un torneo de 8 plazas)
@@ -117,6 +121,36 @@ namespace TorneoFifa.Services
             torneo.Partidos.AddRange(partidos);
 
             return partidos;
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): crea la ronda siguiente del torneo con los ganadores
+        /// de la ronda actual y la añade a la lista de partidos del torneo
+        /// </summary>
+        /// <param name="torneo">Torneo con la ronda actual terminada</param>
+        /// <exception cref="ArgumentException"></exception>
+        public static void AvanzarRonda(Torneo torneo)
+        {
+            // Recursos
+            int rondaActual = torneo.RondaActual;
+            List<Partido> nuevaRonda;
+
+            // 1.- Comprobación de que ya se ha hecho el sorteo
+            if (rondaActual == 0)
+                throw new ArgumentException("ERROR: Primero hay que sortear los emparejamientos");
+
+            // 2.- Comprobación de que no se ha jugado ya la final
+            if (rondaActual >= torneo.NumRondas)
+                throw new ArgumentException("ERROR: La final ya se ha generado, no hay más rondas");
+
+            // 3.- Comprobación de que todos los partidos de la ronda actual tienen ganador
+            if (!torneo.RondaTerminada(rondaActual))
+                throw new ArgumentException($"ERROR: Faltan resultados de la ronda {rondaActual}");
+
+            // 4.- Se emparejan los ganadores y se añaden los partidos al torneo
+            //     (más adelante: guardar también en la BD)
+            nuevaRonda = GenerarSiguienteRonda(torneo.PartidosDeRonda(rondaActual));
+            torneo.Partidos.AddRange(nuevaRonda);
         }
 
         /// <summary>

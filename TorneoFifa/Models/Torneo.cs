@@ -101,6 +101,46 @@ namespace TorneoFifa.Models
         }
 
         /// <summary>
+        /// NUEVO (resultados): ronda que se está jugando (0 si todavía no hay partidos)
+        /// </summary>
+        public int RondaActual
+        {
+            get
+            {
+                // Recursos
+                int ronda = 0;
+
+                // La ronda actual es la más alta que hay en la lista de partidos
+                foreach (Partido partido in _partidos)
+                {
+                    if (partido.Ronda > ronda)
+                        ronda = partido.Ronda;
+                }
+                return ronda;
+            }
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): campeón del torneo (null mientras no se haya jugado la final)
+        /// </summary>
+        public Participante? Campeon
+        {
+            get
+            {
+                // Recursos
+                List<Partido> final;
+
+                // 1.- Si todavía no se ha llegado a la última ronda, no hay campeón
+                if (_partidos.Count == 0 || RondaActual < _numRondas)
+                    return null;
+
+                // 2.- El campeón es el ganador de la final (la última ronda tiene un solo partido)
+                final = PartidosDeRonda(RondaActual);
+                return final[0].Ganador;
+            }
+        }
+
+        /// <summary>
         /// NUEVO (inscripción): plazas que quedan libres en el torneo (solo lectura)
         /// </summary>
         public int PlazasLibres
@@ -186,6 +226,80 @@ namespace TorneoFifa.Models
 
             // Si se recorre toda la lista sin encontrarlo, no está inscrito
             return null;
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): devuelve los partidos de una ronda
+        /// </summary>
+        /// <param name="ronda">Número de ronda (1, 2, 3...)</param>
+        /// <returns>Lista con los partidos de esa ronda</returns>
+        public List<Partido> PartidosDeRonda(int ronda)
+        {
+            // Recursos
+            List<Partido> partidosRonda = new List<Partido>();
+
+            foreach (Partido partido in _partidos)
+            {
+                if (partido.Ronda == ronda)
+                    partidosRonda.Add(partido);
+            }
+            return partidosRonda;
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): true si todos los partidos de la ronda tienen ganador
+        /// </summary>
+        /// <param name="ronda">Número de ronda</param>
+        /// <returns>true si la ronda está terminada</returns>
+        public bool RondaTerminada(int ronda)
+        {
+            // Recursos
+            List<Partido> partidosRonda = PartidosDeRonda(ronda);
+
+            // Una ronda sin partidos no está terminada
+            if (partidosRonda.Count == 0)
+                return false;
+
+            foreach (Partido partido in partidosRonda)
+            {
+                if (partido.Ganador == null)
+                    return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): true si ya se ha registrado algún resultado
+        /// (los que pasan directo no cuentan, porque no han jugado)
+        /// </summary>
+        public bool HayResultados()
+        {
+            foreach (Partido partido in _partidos)
+            {
+                if (partido.Jugador2 != null && partido.Ganador != null)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// NUEVO (resultados): registra el ganador de un partido de la ronda actual
+        /// </summary>
+        /// <param name="partido">Partido jugado</param>
+        /// <param name="ganador">Jugador que ha ganado</param>
+        /// <exception cref="ArgumentException"></exception>
+        public void RegistrarGanador(Partido partido, Participante ganador)
+        {
+            // 1.- Solo se pueden tocar los partidos de la ronda que se está jugando
+            if (partido.Ronda != RondaActual)
+                throw new ArgumentException("ERROR: Solo se pueden cambiar los resultados de la ronda actual");
+
+            // 2.- Si ya hay campeón, el torneo ha terminado
+            if (Campeon != null)
+                throw new ArgumentException("ERROR: El torneo ya ha terminado");
+
+            // 3.- El partido comprueba que el ganador es uno de sus dos jugadores
+            partido.EstablecerGanador(ganador);
         }
 
         /// <summary>
