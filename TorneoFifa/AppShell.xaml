@@ -92,6 +92,12 @@
     </FlyoutItem>
 
 
+    <FlyoutItem Title="Resultados" Icon="icono_resultados.png">
+        <ShellContent Title="Resultados" Route="resultados"
+                      ContentTemplate="{DataTemplate views:ResultadosTorneo}" />
+    </FlyoutItem>
+
+
     <!--PIE DEL MENÚ: tarjeta con el mando dibujado-->
     <Shell.FlyoutFooter>
         <Border Margin="16,16,16,20" HeightRequest="190" StrokeThickness="0" Padding="16"
