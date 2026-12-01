@@ -24,6 +24,7 @@ namespace TorneoFifa.Models
         private int _numRondas;                     // Es la n de 2^n
         private bool _activo;
         private List<Participante> _participantes;  // Relación Torneo 1 -> (2,n) Participante
+        private List<Partido> _partidos;            // NUEVO (emparejamientos): partidos de la ronda 1
 
         // CONSTRUCTORES
         public Torneo(TipoTorneo nombre, string anio, int numParticipantes)
@@ -37,6 +38,7 @@ namespace TorneoFifa.Models
             // Un torneo nuevo empieza activo y sin participantes inscritos
             _activo = true;
             _participantes = new List<Participante>();
+            _partidos = new List<Partido>();
         }
 
         // PROPIEDADES
@@ -91,6 +93,14 @@ namespace TorneoFifa.Models
         }
 
         /// <summary>
+        /// NUEVO (emparejamientos): partidos generados por el sistema de emparejamientos
+        /// </summary>
+        public List<Partido> Partidos
+        {
+            get { return _partidos; }
+        }
+
+        /// <summary>
         /// NUEVO (inscripción): plazas que quedan libres en el torneo (solo lectura)
         /// </summary>
         public int PlazasLibres
@@ -110,6 +120,10 @@ namespace TorneoFifa.Models
             // 1.- Comprobación de que el torneo está activo
             if (!_activo)
                 throw new ArgumentException("ERROR: El torneo no está activo");
+
+            // 1.1.- NUEVO (emparejamientos): si ya hay partidos, las inscripciones están cerradas
+            if (_partidos.Count > 0)
+                throw new ArgumentException("ERROR: Las inscripciones están cerradas: ya se han hecho los emparejamientos");
 
             // 2.- Comprobación de que quedan plazas libres
             if (PlazasLibres == 0)
@@ -142,6 +156,10 @@ namespace TorneoFifa.Models
             if (string.IsNullOrEmpty(geducaand))
                 throw new ArgumentException("ERROR: No ha indicado el usuario de educaand");
 
+            // 1.1.- NUEVO (emparejamientos): con los partidos hechos no se puede quitar a nadie
+            if (_partidos.Count > 0)
+                throw new ArgumentException("ERROR: No se puede quitar a nadie: ya se han hecho los emparejamientos");
+
             // 2.- Búsqueda del participante
             participante = BuscarParticipante(geducaand);
             if (participante == null)
@@ -168,6 +186,22 @@ namespace TorneoFifa.Models
 
             // Si se recorre toda la lista sin encontrarlo, no está inscrito
             return null;
+        }
+
+        /// <summary>
+        /// NUEVO (emparejamientos): reajusta el torneo a una ronda menos (caso 3):
+        /// la mitad de plazas y una ronda menos. Ej: 8 plazas y 3 rondas -> 4 plazas y 2 rondas
+        /// </summary>
+        /// <exception cref="ArgumentException"></exception>
+        public void ReajustarRondas()
+        {
+            // 1.- Comprobación de que queda más de una ronda (la final no se puede quitar)
+            if (_numRondas <= 1)
+                throw new ArgumentException("ERROR: El torneo ya tiene una sola ronda");
+
+            // 2.- La mitad de plazas y una ronda menos
+            _numParticipantes = _numParticipantes / 2;
+            _numRondas = _numRondas - 1;
         }
 
         #endregion
