@@ -98,6 +98,12 @@
     </FlyoutItem>
 
 
+    <FlyoutItem Title="Clasificación" Icon="icono_clasificacion.png">
+        <ShellContent Title="Clasificación" Route="clasificacion"
+                      ContentTemplate="{DataTemplate views:ClasificacionTorneo}" />
+    </FlyoutItem>
+
+
     <!--PIE DEL MENÚ: tarjeta con el mando dibujado-->
     <Shell.FlyoutFooter>
         <Border Margin="16,16,16,20" HeightRequest="190" StrokeThickness="0" Padding="16"

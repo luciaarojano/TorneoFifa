@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="TorneoFifa.Views.ClasificacionTorneo"
+             Title="ClasificacionTorneo"
+              BackgroundColor="{StaticResource FondoApp}">
+
+    <!--Diccionario de recursos de la página-->
+    <ContentPage.Resources>
+        <x:Double x:Key="espaciado">18</x:Double>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="{OnPlatform Default='16,8,16,24', WinUI='30,26'}"
+                             Spacing="{StaticResource espaciado}">
+
+            <!--CABECERA-->
+            <VerticalStackLayout Spacing="4">
+                <Label Text="CLASIFICACIÓN" FontSize="12" FontAttributes="Bold"
+                       TextColor="{StaticResource VioletaClaro}"/>
+                <Label x:Name="lTitulo" Text="Clasificación del torneo" FontSize="{OnPlatform Default=24, WinUI=28}"
+                       FontAttributes="Bold" TextColor="{StaticResource TextoPrincipal}"/>
+                <Label x:Name="lSubtitulo" Text="Cuadro de eliminatorias y posición de cada jugador"
+                       FontSize="14" TextColor="{StaticResource TextoSecundario}"/>
+            </VerticalStackLayout>
+
+            <!--AVISO SIN TORNEO O SIN SORTEO-->
+            <Border x:Name="brdSinDatos" IsVisible="False" BackgroundColor="{StaticResource FondoTarjeta}"
+                    Stroke="{StaticResource BordeTarjeta}" StrokeThickness="1" Padding="24">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="18"/>
+                </Border.StrokeShape>
+                <VerticalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <Image Source="trofeo.png" WidthRequest="90" HeightRequest="90"/>
+                    <Label x:Name="lSinDatosTitulo" FontSize="18" FontAttributes="Bold"
+                           TextColor="{StaticResource TextoPrincipal}" HorizontalOptions="Center"/>
+                    <Label x:Name="lSinDatosTexto" FontSize="14" TextColor="{StaticResource TextoSecundario}"
+                           HorizontalTextAlignment="Center"/>
+                </VerticalStackLayout>
+            </Border>
+
+            <!--CONTENIDO (se oculta si no hay datos)-->
+            <VerticalStackLayout x:Name="slContenido" Spacing="{StaticResource espaciado}">
+
+                <!--PODIO: solo cuando ya hay campeón-->
+                <Border x:Name="brdPodio" IsVisible="False" BackgroundColor="{StaticResource FondoTarjeta}"
+                        Stroke="{StaticResource BordeTarjeta}" StrokeThickness="1" Padding="20,18">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="18"/>
+                    </Border.StrokeShape>
+
+                    <!--3 columnas: 2º | 1º | 3º  (la del campeón es la más alta)-->
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8"
+                          MaximumWidthRequest="620">
+
+                        <!--Trofeo encima del campeón-->
+                        <Image Grid.Row="0" Grid.Column="1" Source="trofeo.png" WidthRequest="80" HeightRequest="80"/>
+
+                        <!--Nombres-->
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="0" VerticalOptions="End">
+                            <Label Text="SUBCAMPEÓN" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource VioletaClaro}" HorizontalOptions="Center"/>
+                            <Label x:Name="lSegundo" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextoPrincipal}" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="1" VerticalOptions="End">
+                            <Label Text="CAMPEÓN" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource Dorado}" HorizontalOptions="Center"/>
+                            <Label x:Name="lPrimero" FontSize="17" FontAttributes="Bold" TextColor="{StaticResource TextoPrincipal}" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Row="1" Grid.Column="2" VerticalOptions="End">
+                            <Label Text="SEMIFINALISTAS" FontSize="11" FontAttributes="Bold" TextColor="{StaticResource TextoSecundario}" HorizontalOptions="Center"/>
+                            <Label x:Name="lTercero" FontSize="14" FontAttributes="Bold" TextColor="{StaticResource TextoPrincipal}" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+
+                        <!--Escalones del podio (VerticalOptions="End" para que se alineen abajo)-->
+                        <Border Grid.Row="2" Grid.Column="0" HeightRequest="80" VerticalOptions="End"
+                                BackgroundColor="#2A2747" StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12,12,0,0"/>
+                            </Border.StrokeShape>
+                            <Label Text="2" FontSize="30" FontAttributes="Bold" TextColor="{StaticResource VioletaClaro}"
+                                   HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+                        <Border Grid.Row="2" Grid.Column="1" HeightRequest="120" VerticalOptions="End"
+                                Background="{StaticResource DegradadoVioleta}" StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12,12,0,0"/>
+                            </Border.StrokeShape>
+                            <Label Text="1" FontSize="40" FontAttributes="Bold" TextColor="White"
+                                   HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+                        <Border Grid.Row="2" Grid.Column="2" HeightRequest="56" VerticalOptions="End"
+                                BackgroundColor="#221F38" StrokeThickness="0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12,12,0,0"/>
+                            </Border.StrokeShape>
+                            <Label Text="3" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource TextoSecundario}"
+                                   HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!--CUADRO DEL TORNEO (se desplaza hacia los lados si no cabe)-->
+                <Border BackgroundColor="{StaticResource FondoTarjeta}" Stroke="{StaticResource BordeTarjeta}"
+                        StrokeThickness="1" Padding="18">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="18"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="14">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Image Source="icono_cuadro.png" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                            <Label Grid.Column="1" Text="Cuadro del torneo" FontSize="15" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextoPrincipal}" VerticalOptions="Center"/>
+                        </Grid>
+                        <!--NUEVO: ScrollView horizontal para poder deslizar el cuadro en el móvil-->
+                        <ScrollView Orientation="Horizontal">
+                            <!--Una columna por ronda: se crean desde el código (CrearCuadro)-->
+                            <HorizontalStackLayout x:Name="slCuadro" Spacing="16"/>
+                        </ScrollView>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--TABLA DE CLASIFICACIÓN-->
+                <Border BackgroundColor="{StaticResource FondoTarjeta}" Stroke="{StaticResource BordeTarjeta}"
+                        StrokeThickness="1" Padding="18">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="18"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Clasificación" FontSize="15" FontAttributes="Bold"
+                               TextColor="{StaticResource TextoPrincipal}"/>
+                        <!--Una fila por jugador: se crean desde el código (CrearFilaClasificacion)-->
+                        <VerticalStackLayout x:Name="slClasificacion" Spacing="8"/>
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
