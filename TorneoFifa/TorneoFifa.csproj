@@ -71,6 +71,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <Compile Update="Views\EmparejamientosTorneo.xaml.cs">
+	    <DependentUpon>EmparejamientosTorneo.xaml</DependentUpon>
+	  </Compile>
+	</ItemGroup>
+
+	<ItemGroup>
+	  <MauiXaml Update="Views\EmparejamientosTorneo.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Views\InscripcionTorneo.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>

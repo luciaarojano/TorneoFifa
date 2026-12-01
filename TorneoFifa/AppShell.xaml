@@ -86,6 +86,12 @@
     </FlyoutItem>
 
 
+    <FlyoutItem Title="Emparejamientos" Icon="icono_cuadro.png">
+        <ShellContent Title="Emparejamientos" Route="emparejamientos"
+                      ContentTemplate="{DataTemplate views:EmparejamientosTorneo}" />
+    </FlyoutItem>
+
+
     <!--PIE DEL MENÚ: tarjeta con el mando dibujado-->
     <Shell.FlyoutFooter>
         <Border Margin="16,16,16,20" HeightRequest="190" StrokeThickness="0" Padding="16"
