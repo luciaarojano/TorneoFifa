@@ -19,6 +19,7 @@ public partial class RegistroTorneo : ContentPage
     // MIEMBROS PRIVADOS
     private TipoTorneo _tipo;      // Tipo de torneo elegido en las tarjetas
     private bool _hayTipo;         // false hasta que se pulsa una de las tarjetas
+    private bool _registrandoOtro; // NUEVO: true mientras se rellena el formulario de "Registrar otro"
 
     // CONSTRUCTORES
     public RegistroTorneo()
@@ -27,12 +28,30 @@ public partial class RegistroTorneo : ContentPage
 
         // Inicialización de los miembros
         _hayTipo = false;
+        _registrandoOtro = false;
 
         // Vista previa inicial (todavía sin datos)
         ActualizarVistaPrevia();
     }
 
     #region MANEJADORES DE EVENTOS
+
+    /// <summary>
+    /// NUEVO: OnAppearing se ejecuta CADA VEZ que se muestra la página.
+    /// Si ya hay un torneo creado (también al abrir la app, desde la BD),
+    /// se muestra su tarjeta en lugar del formulario vacío.
+    /// </summary>
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+
+        // 1.- Si se está rellenando "Registrar otro" no se tapa el formulario
+        if (!_registrandoOtro)
+            MostrarTorneoActual();
+
+        // 2.- NUEVO: lista de todos los torneos (los inscritos pueden haber cambiado)
+        MostrarListaTorneos();
+    }
 
     /// <summary>
     /// Ocurre al pulsar una de las 3 tarjetas de tipo de torneo (control centralizado).
@@ -110,8 +129,9 @@ public partial class RegistroTorneo : ContentPage
             GestionTorneos.RegistrarTorneo(torneo);
 
             // 4.- Retroalimentación: se muestra la tarjeta de torneo registrado
-            //     (más adelante aquí se llamará a la API para guardarlo en la BD)
-            MostrarExito(torneo);
+            _registrandoOtro = false;
+            MostrarExito(torneo, "✓ Registrado correctamente");
+            MostrarListaTorneos();
         }
         catch (Exception error)
         {
@@ -154,23 +174,58 @@ public partial class RegistroTorneo : ContentPage
     /// <param name="e"></param>
     private void OtroTorneoClick(object sender, EventArgs e)
     {
-        // 1.- Limpieza de los datos
-        eAnio.Text = "";
-        eNumParticipantes.Text = "";
-        _hayTipo = false;
-        QuitarSeleccion();
-        OcultarError();
+        _registrandoOtro = true;
+        MostrarFormulario();
+    }
 
-        // 2.- Se vuelve a mostrar el formulario
-        brdFormulario.IsVisible = true;
-        brdExito.IsVisible = false;
+    /// <summary>
+    /// NUEVO: Ocurre al pulsar "Eliminar torneo" en la tarjeta del torneo actual
+    /// </summary>
+    /// <param name="sender"></param>
+    /// <param name="e"></param>
+    private async void EliminarClick(object sender, EventArgs e)
+    {
+        // Recursos
+        Torneo torneo;
 
-        // 3.- Estado "Borrador" en la vista previa y en la inscripción
-        lEstado.Text = "Borrador";
-        lEstado.TextColor = Color.FromArgb(COLOR_DORADO);
-        lEstadoInscripcion.Text = "Se abre al registrar el torneo";
+        try
+        {
+            torneo = GestionTorneos.ObtenerTorneoActual();
+            await PedirEliminar(torneo.CodTorneo);
+        }
+        catch (Exception error)
+        {
+            await DisplayAlertAsync("Error", error.Message, "Aceptar");
+        }
+    }
 
-        ActualizarVistaPrevia();
+    /// <summary>
+    /// NUEVO: Ocurre al pulsar "Usar" o "Eliminar" en una fila de "Mis torneos"
+    /// (control centralizado). El StyleId del botón es "accion-código",
+    /// por ejemplo "usar-3" o "eliminar-3".
+    /// </summary>
+    /// <param name="sender">Botón pulsado</param>
+    /// <param name="e"></param>
+    private async void TorneosClick(object sender, EventArgs e)
+    {
+        // Recursos
+        Button boton = (Button)sender;                  // Captura del botón que genera el evento
+        string[] partes = boton.StyleId.Split('-');     // [0] acción, [1] código del torneo
+        int codTorneo = int.Parse(partes[1]);
+
+        switch (partes[0])
+        {
+            case "usar":
+                // Pasa a ser el torneo actual y se muestra su tarjeta
+                GestionTorneos.SeleccionarTorneo(codTorneo);
+                _registrandoOtro = false;
+                MostrarTorneoActual();
+                MostrarListaTorneos();
+                break;
+            case "eliminar":
+                await PedirEliminar(codTorneo);
+                break;
+        }
     }
 
     #endregion
@@ -327,19 +382,29 @@ public partial class RegistroTorneo : ContentPage
     /// <returns>Nombre de la ronda</returns>
     private string NombreRonda(int jugadores)
     {
+        // Recursos
+        string nombre;
+
         switch (jugadores)
         {
             case 2:
-                return "Final";
+                nombre = "Final";
+                break;
             case 4:
-                return "Semifinal";
+                nombre = "Semifinal";
+                break;
             case 8:
-                return "Cuartos de final";
+                nombre = "Cuartos de final";
+                break;
             case 16:
-                return "Octavos de final";
+                nombre = "Octavos de final";
+                break;
             default:
-                return $"Ronda de {jugadores}";
+                nombre = $"Ronda de {jugadores}";
+                break;
         }
+
+        return nombre;
     }
 
     /// <summary>
@@ -349,15 +414,23 @@ public partial class RegistroTorneo : ContentPage
     /// <returns>Texto para la interfaz</returns>
     private string NombreTipo(TipoTorneo tipo)
     {
+        // Recursos
+        string nombre;
+
         switch (tipo)
         {
             case TipoTorneo.SemanaSanta:
-                return "Semana Santa";
+                nombre = "Semana Santa";
+                break;
             case TipoTorneo.FinCurso:
-                return "Fin de Curso";
+                nombre = "Fin de Curso";
+                break;
             default:
-                return tipo.ToString();
+                nombre = tipo.ToString();
+                break;
         }
+
+        return nombre;
     }
 
     /// <summary>
@@ -410,27 +483,307 @@ public partial class RegistroTorneo : ContentPage
         brdAnio.Stroke = new SolidColorBrush(Color.FromArgb(COLOR_BORDE));
         brdNum.Stroke = new SolidColorBrush(Color.FromArgb(COLOR_BORDE));
     }
+    /// <summary>
+    /// NUEVO: Pide confirmación y elimina el torneo (con sus inscritos) de la BD.
+    /// Solo se puede antes de los emparejamientos.
+    /// NUEVO: "async Task" en vez de "async void" porque no es un evento
+    /// y se espera (await) desde los manejadores.
+    /// </summary>
+    /// <param name="codTorneo">Código del torneo</param>
+    private async Task PedirEliminar(int codTorneo)
+    {
+        // Recursos
+        Torneo torneo;
+        bool confirmado;
+        bool hayError = false;
+        string mensajeError = "";
+
+        try
+        {
+            // 1.- Torneo que se va a eliminar
+            torneo = GestionTorneos.BuscarTorneo(codTorneo);
+
+            // 2.- NUEVO: DisplayAlertAsync con 2 botones devuelve true si se pulsa el primero
+            confirmado = await DisplayAlertAsync("Eliminar torneo",
+                $"¿Seguro que quieres eliminar {NombreTipo(torneo.Nombre)} {torneo.Anio}? " +
+                $"También se borrarán sus {torneo.Participantes.Count} inscritos.",
+                "Sí, eliminar", "Cancelar");
+
+            // 3.- Solo si se confirma
+            if (confirmado)
+            {
+                // 3.1.- Se borra de la BD (lanza excepción si ya tiene emparejamientos)
+                GestionTorneos.EliminarTorneo(codTorneo);
+
+                // 3.2.- Si no se está rellenando el formulario, se muestra el torneo actual
+                //       (o el formulario vacío si ya no queda ninguno)
+                if (!_registrandoOtro)
+                {
+                    MostrarFormulario();
+                    MostrarTorneoActual();
+                }
+
+                // 3.3.- Se actualiza la lista
+                MostrarListaTorneos();
+            }
+        }
+        catch (Exception error)
+        {
+            // Detección del Error
+            hayError = true;
+            mensajeError = error.Message;
+        }
+        finally
+        {
+            // Retroalimentación del error
+            if (hayError)
+                await DisplayAlertAsync("Error", mensajeError, "Aceptar");
+        }
+    }
 
     /// <summary>
-    /// Muestra la tarjeta de torneo registrado con los datos del torneo
+    /// NUEVO: Genera la lista "Mis torneos": una fila por torneo, el más nuevo arriba
     /// </summary>
-    /// <param name="torneo">Torneo recién creado</param>
-    private void MostrarExito(Torneo torneo)
+    private void MostrarListaTorneos()
     {
-        // 1.- Se cambia el formulario por la tarjeta de éxito
+        // Recursos
+        List<Torneo> torneos = GestionTorneos.Torneos;
+        Torneo? actual = null;
+
+        // 1.- Se vacía la lista anterior
+        slTorneos.Children.Clear();
+        lNumTorneos.Text = torneos.Count.ToString();
+
+        // 2.- Si hay torneos, uno de ellos es el actual (ya no puede lanzar excepción)
+        if (torneos.Count > 0)
+            actual = GestionTorneos.ObtenerTorneoActual();
+        else
+            slTorneos.Children.Add(new Label
+            {
+                Text = "Todavía no has creado ningún torneo",
+                TextColor = Color.FromArgb(COLOR_TEXTO_SECUNDARIO),
+                FontSize = 13
+            });
+
+        // 3.- Una fila por torneo, recorriendo la lista desde el final (el más nuevo primero)
+        for (int i = torneos.Count - 1; i >= 0; i--)
+            slTorneos.Children.Add(CrearFilaTorneo(torneos[i], torneos[i] == actual));
+    }
+
+    /// <summary>
+    /// NUEVO: Crea desde código la fila de un torneo: datos | botones Usar y Eliminar
+    /// </summary>
+    /// <param name="torneo">Torneo de la fila</param>
+    /// <param name="esActual">true si es el torneo actual (se resalta)</param>
+    /// <returns>Border con la fila</returns>
+    private Border CrearFilaTorneo(Torneo torneo, bool esActual)
+    {
+        // Recursos
+        Border fila;
+        Grid contenido;
+        VerticalStackLayout datos;
+        HorizontalStackLayout botones;
+        Button bUsar;
+        Button bBorrar;
+        string colorBorde = COLOR_BORDE;
+        string textoNombre = $"{NombreTipo(torneo.Nombre)} {torneo.Anio}";
+
+        // 1.- El torneo actual se resalta en violeta
+        if (esActual)
+        {
+            colorBorde = COLOR_VIOLETA;
+            textoNombre = $"{textoNombre}  ● Actual";
+        }
+
+        // 2.- Datos: nombre y "inscritos · estado"
+        datos = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
+        datos.Children.Add(new Label
+        {
+            Text = textoNombre,
+            TextColor = Colors.White,
+            FontAttributes = FontAttributes.Bold,
+            FontSize = 14
+        });
+        datos.Children.Add(new Label
+        {
+            Text = $"{torneo.Participantes.Count} / {torneo.NumParticipantes} inscritos · {EstadoTorneo(torneo)}",
+            TextColor = Color.FromArgb(COLOR_TEXTO_SECUNDARIO),
+            FontSize = 12
+        });
+
+        // 3.- Botones: "Usar" si no es el actual, "Eliminar" si aún no hay emparejamientos
+        botones = new HorizontalStackLayout { Spacing = 6, VerticalOptions = LayoutOptions.Center };
+        if (!esActual)
+        {
+            bUsar = new Button
+            {
+                Text = "Usar",
+                StyleId = $"usar-{torneo.CodTorneo}",
+                BackgroundColor = Color.FromArgb(COLOR_VIOLETA),
+                TextColor = Colors.White,
+                FontSize = 12,
+                CornerRadius = 10,
+                HeightRequest = 36
+            };
+            bUsar.Clicked += TorneosClick;
+            botones.Children.Add(bUsar);
+        }
+        if (torneo.Partidos.Count == 0)
+        {
+            bBorrar = new Button
+            {
+                Text = "Eliminar",
+                StyleId = $"eliminar-{torneo.CodTorneo}",
+                BackgroundColor = Color.FromArgb("#1FF0475A"),
+                BorderColor = Color.FromArgb(COLOR_ERROR),
+                BorderWidth = 1,
+                TextColor = Color.FromArgb("#FF8A97"),
+                FontSize = 12,
+                CornerRadius = 10,
+                HeightRequest = 36
+            };
+            bBorrar.Clicked += TorneosClick;
+            botones.Children.Add(bBorrar);
+        }
+
+        // 4.- Grid con 2 columnas (* | Auto)
+        contenido = new Grid { ColumnSpacing = 10 };
+        contenido.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
+        contenido.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        contenido.Add(datos, 0, 0);
+        contenido.Add(botones, 1, 0);
+
+        // 5.- Border de la fila
+        fila = new Border
+        {
+            Padding = new Thickness(12, 10),
+            BackgroundColor = Color.FromArgb("#110F1B"),     // FondoCampo
+            Stroke = new SolidColorBrush(Color.FromArgb(colorBorde)),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 12 },
+            Content = contenido
+        };
+
+        return fila;
+    }
+
+    /// <summary>
+    /// NUEVO: Devuelve en qué punto está el torneo, para la lista
+    /// </summary>
+    /// <param name="torneo">Torneo</param>
+    /// <returns>Texto del estado</returns>
+    private string EstadoTorneo(Torneo torneo)
+    {
+        // Recursos
+        string estado;
+
+        if (torneo.Campeon != null)
+            estado = "Finalizado";
+        else if (torneo.Partidos.Count > 0)
+            estado = "En juego";
+        else if (torneo.PlazasLibres == 0)
+            estado = "Inscripción completa";
+        else
+            estado = "Inscripción abierta";
+
+        return estado;
+    }
+
+    /// <summary>
+    /// NUEVO: Si hay torneo actual, muestra su tarjeta. Si no hay ninguno,
+    /// se deja la página como está (con el formulario)
+    /// </summary>
+    private void MostrarTorneoActual()
+    {
+        // Recursos
+        Torneo torneo;
+
+        try
+        {
+            // 1.- Torneo actual (lanza excepción si no hay ninguno)
+            torneo = GestionTorneos.ObtenerTorneoActual();
+
+            // 2.- Se muestra su tarjeta con la etiqueta de "torneo actual"
+            MostrarExito(torneo, "● Torneo actual");
+        }
+        catch (Exception)
+        {
+            // No hay torneo: se queda el formulario para crear uno
+        }
+    }
+
+    /// <summary>
+    /// Muestra la tarjeta del torneo con sus datos, la vista previa y la inscripción
+    /// </summary>
+    /// <param name="torneo">Torneo recién creado o torneo actual</param>
+    /// <param name="etiqueta">Texto pequeño de arriba de la tarjeta</param>
+    private void MostrarExito(Torneo torneo, string etiqueta)
+    {
+        // Recursos
+        int inscritos = torneo.Participantes.Count;
+        bool sePuedeEliminar = torneo.Partidos.Count == 0;   // Solo antes de los emparejamientos
+
+        // 1.- Se cambia el formulario por la tarjeta del torneo
         brdFormulario.IsVisible = false;
         brdExito.IsVisible = true;
 
         // 2.- Datos del torneo
+        lEtiquetaExito.Text = etiqueta;
         lTituloExito.Text = $"¡{NombreTipo(torneo.Nombre)} {torneo.Anio} está listo!";
-        lTextoExito.Text = $"El siguiente paso es inscribir a los {torneo.NumParticipantes} participantes del cuadro.";
         lExitoParticipantes.Text = torneo.NumParticipantes.ToString();
         lExitoRondas.Text = torneo.NumRondas.ToString();
 
-        // 3.- Estado "Activo" en la vista previa y en la inscripción
+        // 2.1.- El texto depende de en qué punto está el torneo
+        if (!sePuedeEliminar)
+            lTextoExito.Text = "El torneo ya está en juego. Consulta los resultados y la clasificación.";
+        else if (torneo.PlazasLibres > 0)
+            lTextoExito.Text = $"Faltan {torneo.PlazasLibres} de {torneo.NumParticipantes} participantes por inscribir.";
+        else
+            lTextoExito.Text = "Inscripción completa: ya se pueden generar los emparejamientos.";
+
+        // 3.- Botón eliminar o aviso
+        bEliminar.IsVisible = sePuedeEliminar;
+        lAvisoEliminar.IsVisible = !sePuedeEliminar;
+
+        // 4.- Vista previa con los datos del torneo
+        lNombreTorneo.Text = $"{NombreTipo(torneo.Nombre)} {torneo.Anio}";
+        lMarcador.Text = $"{torneo.NumParticipantes} · {torneo.NumRondas}";
+        MostrarRondas(torneo.NumParticipantes);
+
+        // 5.- Estado "Activo" y barra de inscritos (de 0 a 1)
         lEstado.Text = "Activo";
         lEstado.TextColor = Color.FromArgb(COLOR_VERDE);
+        lInscritos.Text = $"{inscritos} / {torneo.NumParticipantes} inscritos";
+        pbInscripcion.Progress = (double)inscritos / torneo.NumParticipantes;
         lEstadoInscripcion.Text = "Inscripciones abiertas";
+        if (torneo.PlazasLibres == 0)
+            lEstadoInscripcion.Text = "Inscripciones cerradas: cuadro completo";
+    }
+
+    /// <summary>
+    /// NUEVO: Deja el formulario vacío para registrar un torneo nuevo
+    /// (antes estaba dentro de OtroTorneoClick; ahora también se usa al eliminar)
+    /// </summary>
+    private void MostrarFormulario()
+    {
+        // 1.- Limpieza de los datos
+        eAnio.Text = "";
+        eNumParticipantes.Text = "";
+        _hayTipo = false;
+        QuitarSeleccion();
+        OcultarError();
+
+        // 2.- Se vuelve a mostrar el formulario
+        brdFormulario.IsVisible = true;
+        brdExito.IsVisible = false;
+
+        // 3.- Estado "Borrador" en la vista previa y en la inscripción
+        lEstado.Text = "Borrador";
+        lEstado.TextColor = Color.FromArgb(COLOR_DORADO);
+        pbInscripcion.Progress = 0;
+        lEstadoInscripcion.Text = "Se abre al registrar el torneo";
+
+        ActualizarVistaPrevia();
     }
 
     /// <summary>

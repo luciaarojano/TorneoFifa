@@ -305,7 +305,8 @@
                             <Image Source="trofeo.png" WidthRequest="{OnPlatform Default=80, WinUI=110}"
                                    HeightRequest="{OnPlatform Default=80, WinUI=110}"/>
                             <VerticalStackLayout Grid.Column="1" Spacing="6" VerticalOptions="Center">
-                                <Label Text="✓ Registrado correctamente" FontSize="12" FontAttributes="Bold"
+                                <!--NUEVO: el texto cambia desde el código ("✓ Registrado correctamente" o "● Torneo actual")-->
+                                <Label x:Name="lEtiquetaExito" Text="✓ Registrado correctamente" FontSize="12" FontAttributes="Bold"
                                        TextColor="{StaticResource VerdeOk}"/>
                                 <Label x:Name="lTituloExito" FontSize="{OnPlatform Default=20, WinUI=26}"
                                        FontAttributes="Bold" TextColor="{StaticResource TextoPrincipal}"/>
@@ -354,6 +355,38 @@
                                     TextColor="{StaticResource TextoPrincipal}" CornerRadius="12" HeightRequest="50"
                                     Clicked="OtroTorneoClick"/>
                         </Grid>
+
+                        <!--NUEVO: eliminar el torneo si se ha creado con algún dato mal.
+                            Solo se ve mientras no se hayan generado los emparejamientos-->
+                        <Button x:Name="bEliminar" Text="Eliminar torneo"
+                                BackgroundColor="#1FF0475A" BorderColor="{StaticResource RojoError}" BorderWidth="1"
+                                TextColor="#FF8A97" FontAttributes="Bold" CornerRadius="12" HeightRequest="46"
+                                Clicked="EliminarClick"/>
+
+                        <!--Aviso que sustituye al botón cuando el torneo ya está en juego-->
+                        <Label x:Name="lAvisoEliminar" IsVisible="False" FontSize="12"
+                               Text="El torneo ya tiene emparejamientos: no se puede eliminar"
+                               TextColor="{StaticResource TextoSecundario}" HorizontalTextAlignment="Center"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!--NUEVO: TARJETA MIS TORNEOS: todos los torneos creados.
+                    Las filas se generan desde el código (MostrarListaTorneos)-->
+                <Border BackgroundColor="{StaticResource FondoTarjeta}" Stroke="{StaticResource BordeTarjeta}"
+                        StrokeThickness="1" Padding="18">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="18"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Mis torneos" FontSize="15" FontAttributes="Bold"
+                                   TextColor="{StaticResource TextoPrincipal}"/>
+                            <Label x:Name="lNumTorneos" Grid.Column="1" Text="0" FontSize="13"
+                                   FontAttributes="Bold" TextColor="{StaticResource VioletaClaro}"/>
+                        </Grid>
+                        <Label Text="Elige con qué torneo trabajar. Se puede eliminar hasta que se hagan los emparejamientos."
+                               FontSize="12" TextColor="{StaticResource TextoSecundario}"/>
+                        <VerticalStackLayout x:Name="slTorneos" Spacing="8"/>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

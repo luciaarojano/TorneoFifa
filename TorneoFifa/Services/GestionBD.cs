@@ -151,27 +151,26 @@ namespace TorneoFifa.Services
         }
 
         /// <summary>
-        /// Carga de la BD el último torneo registrado, con sus participantes y partidos.
+        /// NUEVO: Carga de la BD TODOS los torneos (del más antiguo al más nuevo),
+        /// cada uno con sus participantes y sus partidos.
         /// Se usa al abrir la app, para seguir donde se quedó.
         /// </summary>
-        /// <returns>El torneo, o null si la BD está vacía</returns>
-        public static Torneo? CargarUltimoTorneo()
+        /// <returns>Lista de torneos (vacía si la BD no tiene ninguno)</returns>
+        public static List<Torneo> CargarTorneos()
         {
             // Recursos
-            List<TablaTorneos> torneos;
-            TablaTorneos fila;
-            Torneo? torneo = null;      // Se queda en null si no hay ningún torneo
+            List<TablaTorneos> filas;
+            List<Torneo> torneos = new List<Torneo>();
+            Torneo torneo;
             TipoTorneo tipo;
 
-            // 1.- El último torneo es el de código más alto
-            torneos = Conectar().Query<TablaTorneos>("SELECT * FROM TORNEOS ORDER BY cod_torneo DESC LIMIT 1");
+            // 1.- Todos los torneos ordenados por código (el último es el más nuevo)
+            filas = Conectar().Query<TablaTorneos>("SELECT * FROM TORNEOS ORDER BY cod_torneo");
 
-            // 2.- Solo si la BD tiene algún torneo
-            if (torneos.Count > 0)
+            // 2.- Cada fila se convierte en un objeto Torneo
+            foreach (TablaTorneos fila in filas)
             {
-                fila = torneos[0];
-
-                // 2.1.- Se crea el objeto Torneo con el constructor de carga
+                // 2.1.- Constructor de carga
                 //       Enum.Parse convierte el texto "Navidad" en TipoTorneo.Navidad
                 tipo = (TipoTorneo)Enum.Parse(typeof(TipoTorneo), fila.Nombre);
                 torneo = new Torneo(fila.CodTorneo, tipo, fila.Anio, fila.NumParticipantes, fila.NumRondas, fila.Activo);
@@ -179,11 +178,12 @@ namespace TorneoFifa.Services
                 // 2.2.- Participantes y partidos
                 CargarParticipantes(torneo);
                 CargarPartidos(torneo);
+
+                torneos.Add(torneo);
             }
 
-            return torneo;
+            return torneos;
         }
-
         /// <summary>
         /// NUEVO: Elimina el torneo de la BD junto con sus inscripciones (TOR_PAR)
         /// y sus partidos. Se borran primero las tablas que apuntan al torneo

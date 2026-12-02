@@ -7,7 +7,8 @@ namespace TorneoFifa.Services
 {
     /// <summary>
     /// Clase estática que guarda los torneos registrados mientras la app está abierta
-    /// y cuál es el TORNEO ACTUAL (el último registrado).
+    /// y cuál es el TORNEO ACTUAL (el que se está usando: el último registrado
+    /// o el que se haya elegido en la lista de "Mis torneos").
     /// Así todas las páginas (Registro, Inscripción...) trabajan con el mismo torneo.
     /// Es "static" para que haya una sola lista para toda la app.
     /// Los datos se guardan en la base de datos SQLite a través de GestionBD.
@@ -17,14 +18,20 @@ namespace TorneoFifa.Services
         // MIEMBROS PRIVADOS
         private static List<Torneo> _torneos = new List<Torneo>();    // Torneos registrados
         private static Torneo? _torneoActual = null;                   // El "?" indica que puede estar vacío
+        private static bool _cargados = false;                         // NUEVO: true cuando ya se han leído de la BD
 
         // PROPIEDADES
         /// <summary>
         /// Lista de todos los torneos registrados
+        /// (la primera vez se cargan de la BD)
         /// </summary>
         public static List<Torneo> Torneos
         {
-            get { return _torneos; }
+            get
+            {
+                CargarDeBD();
+                return _torneos;
+            }
         }
 
         #region METODOS PUBLICOS
@@ -37,6 +44,9 @@ namespace TorneoFifa.Services
         /// <exception cref="ArgumentException"></exception>
         public static void RegistrarTorneo(Torneo torneo)
         {
+            // 0.- NUEVO: se cargan antes los torneos que ya había en la BD
+            CargarDeBD();
+
             // 1.- Comprobación de que no existe ya un torneo con el mismo nombre y año
             foreach (Torneo registrado in _torneos)
             {
@@ -57,26 +67,20 @@ namespace TorneoFifa.Services
         }
 
         /// <summary>
-        /// Devuelve el torneo actual (el último registrado)
+        /// Devuelve el torneo actual (el que se está usando)
         /// </summary>
         /// <returns>Torneo actual</returns>
         /// <exception cref="ArgumentException"></exception>
         public static Torneo ObtenerTorneoActual()
         {
-            // 1.- NUEVO: si se acaba de eliminar el torneo actual y queda alguno en la lista,
-            //     pasa a ser actual el último de la lista
+            // 1.- NUEVO (BD): la primera vez se cargan los torneos de la BD
+            CargarDeBD();
+
+            // 2.- Si no hay ninguno elegido, pasa a ser actual el último de la lista (el más nuevo)
             if (_torneoActual == null && _torneos.Count > 0)
                 _torneoActual = _torneos[_torneos.Count - 1];
 
-            // 1.1.- NUEVO (BD): al abrir la app no hay torneo en memoria: se carga el último de la BD
-            if (_torneoActual == null)
-            {
-                _torneoActual = GestionBD.CargarUltimoTorneo();
-                if (_torneoActual != null)
-                    _torneos.Add(_torneoActual);
-            }
-
-            // 2.- Comprobación de que hay algún torneo registrado
+            // 3.- Comprobación de que hay algún torneo registrado
             if (_torneoActual == null)
                 throw new ArgumentException("ERROR: Primero debe registrar un torneo");
 
@@ -84,18 +88,30 @@ namespace TorneoFifa.Services
         }
 
         /// <summary>
-        /// NUEVO: Elimina el torneo actual (por ejemplo si se creó con un dato mal).
-        /// Solo se puede mientras no se hayan generado los emparejamientos.
-        /// Se borra de la BD, de la lista y deja de ser el torneo actual.
+        /// NUEVO: Cambia el torneo actual por otro de la lista
+        /// (las demás páginas pasan a trabajar con ese torneo)
         /// </summary>
+        /// <param name="codTorneo">Código del torneo</param>
         /// <exception cref="ArgumentException"></exception>
-        public static void EliminarTorneoActual()
+        public static void SeleccionarTorneo(int codTorneo)
+        {
+            _torneoActual = BuscarTorneo(codTorneo);
+        }
+
+        /// <summary>
+        /// NUEVO: Elimina un torneo (por ejemplo si se creó con un dato mal).
+        /// Solo se puede mientras no se hayan generado los emparejamientos.
+        /// Se borra de la BD y de la lista; si era el actual, deja de serlo.
+        /// </summary>
+        /// <param name="codTorneo">Código del torneo</param>
+        /// <exception cref="ArgumentException"></exception>
+        public static void EliminarTorneo(int codTorneo)
         {
             // Recursos
             Torneo torneo;
 
-            // 1.- Torneo actual (lanza excepción si no hay ninguno)
-            torneo = ObtenerTorneoActual();
+            // 1.- Búsqueda del torneo (lanza excepción si no está)
+            torneo = BuscarTorneo(codTorneo);
 
             // 2.- Comprobación de que todavía no se ha empezado a jugar
             if (torneo.Partidos.Count > 0)
@@ -104,10 +120,57 @@ namespace TorneoFifa.Services
             // 3.- Se borra de la BD (torneo, inscripciones y partidos)
             GestionBD.EliminarTorneo(torneo);
 
-            // 4.- Se quita de la lista y deja de haber torneo actual
-            //     (la próxima vez que se pida, pasa a ser actual el anterior, si queda alguno)
+            // 4.- Se quita de la lista
             _torneos.Remove(torneo);
-            _torneoActual = null;
+
+            // 5.- Si era el actual, deja de haber torneo actual
+            //     (la próxima vez que se pida, pasa a ser actual el más nuevo que quede)
+            if (_torneoActual == torneo)
+                _torneoActual = null;
+        }
+
+        /// <summary>
+        /// NUEVO: Busca un torneo de la lista por su código
+        /// </summary>
+        /// <param name="codTorneo">Código del torneo</param>
+        /// <returns>El torneo</returns>
+        /// <exception cref="ArgumentException"></exception>
+        public static Torneo BuscarTorneo(int codTorneo)
+        {
+            // Recursos
+            Torneo? encontrado = null;
+            int i = 0;
+
+            // 1.- Se recorre la lista hasta encontrarlo o llegar al final
+            CargarDeBD();
+            while (encontrado == null && i < _torneos.Count)
+            {
+                if (_torneos[i].CodTorneo == codTorneo)
+                    encontrado = _torneos[i];
+                i++;
+            }
+
+            // 2.- Comprobación de que existe
+            if (encontrado == null)
+                throw new ArgumentException("ERROR: No se ha encontrado el torneo");
+
+            return encontrado;
+        }
+
+        #endregion
+
+        #region METODOS PRIVADOS
+
+        /// <summary>
+        /// NUEVO: La primera vez que se usa la clase se leen todos los torneos de la BD
+        /// </summary>
+        private static void CargarDeBD()
+        {
+            if (!_cargados)
+            {
+                _torneos = GestionBD.CargarTorneos();
+                _cargados = true;
+            }
         }
 
         #endregion
