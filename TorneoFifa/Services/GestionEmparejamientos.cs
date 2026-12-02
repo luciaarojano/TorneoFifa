@@ -12,9 +12,9 @@ namespace TorneoFifa.Services
     ///
     /// Premisas (datos de partida): el torneo registrado + sus participantes inscritos.
     /// Casos, con R = número de rondas del torneo:
-    ///   1.- Participantes = 2^R             -> juegan todos en la ronda 1
-    ///   2.- 2^(R-1) < Participantes < 2^R   -> mismas rondas, con huecos (alguno pasa directo)
-    ///   3.- Participantes <= 2^(R-1)        -> se reajusta el torneo a R-1 rondas
+    ///   1.- Participantes igual a 2^R                     -> juegan todos en la ronda 1
+    ///   2.- Participantes entre 2^(R-1) y 2^R (sin llegar) -> mismas rondas, con huecos (alguno pasa directo)
+    ///   3.- Participantes menor o igual que 2^(R-1)       -> se reajusta el torneo a R-1 rondas
     /// </summary>
     public static class GestionEmparejamientos
     {
@@ -87,7 +87,6 @@ namespace TorneoFifa.Services
             // 3.- CASO 3: si los inscritos caben en la mitad de las plazas, sobra una ronda.
             //     Opción 1 de la pizarra (automático): se reajusta el torneo a R-1 rondas.
             //     Se repite por si sobran varias rondas (ej: 2 inscritos en un torneo de 8 plazas)
-            //     (más adelante: actualizar el torneo en la BD después de reajustar)
             while (inscritos <= torneo.NumParticipantes / 2)
             {
                 torneo.ReajustarRondas();
@@ -116,9 +115,11 @@ namespace TorneoFifa.Services
             }
 
             // 7.- Se guardan los partidos en el torneo (si ya había, se sustituyen: volver a sortear)
-            //     (más adelante: guardar también en la BD)
             torneo.Partidos.Clear();
             torneo.Partidos.AddRange(partidos);
+
+            // 8.- NUEVO (BD): se guardan en la base de datos (y el torneo, por si se reajustó)
+            GestionBD.GuardarPartidos(torneo);
 
             return partidos;
         }
@@ -148,9 +149,11 @@ namespace TorneoFifa.Services
                 throw new ArgumentException($"ERROR: Faltan resultados de la ronda {rondaActual}");
 
             // 4.- Se emparejan los ganadores y se añaden los partidos al torneo
-            //     (más adelante: guardar también en la BD)
             nuevaRonda = GenerarSiguienteRonda(torneo.PartidosDeRonda(rondaActual));
             torneo.Partidos.AddRange(nuevaRonda);
+
+            // 5.- NUEVO (BD): se guardan en la base de datos
+            GestionBD.GuardarPartidos(torneo);
         }
 
         /// <summary>

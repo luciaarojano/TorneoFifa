@@ -10,7 +10,7 @@ namespace TorneoFifa.Services
     /// y cuál es el TORNEO ACTUAL (el último registrado).
     /// Así todas las páginas (Registro, Inscripción...) trabajan con el mismo torneo.
     /// Es "static" para que haya una sola lista para toda la app.
-    /// Más adelante, estos métodos guardarán los datos en la BD (API-Gestión BD).
+    /// Los datos se guardan en la base de datos SQLite a través de GestionBD.
     /// </summary>
     public static class GestionTorneos
     {
@@ -44,8 +44,14 @@ namespace TorneoFifa.Services
                     throw new ArgumentException($"ERROR: Ya existe el torneo {torneo.Nombre} {torneo.Anio}");
             }
 
-            // 2.- Se añade a la lista y pasa a ser el torneo actual
-            //     (más adelante: guardar también en la BD)
+            // 1.1.- NUEVO (BD): también se comprueba en la base de datos (UNIQUE nombre + año)
+            if (GestionBD.ExisteTorneo(torneo.Nombre, torneo.Anio))
+                throw new ArgumentException($"ERROR: Ya existe el torneo {torneo.Nombre} {torneo.Anio}");
+
+            // 2.- NUEVO (BD): se guarda en la tabla TORNEOS (le asigna su código)
+            GestionBD.GuardarTorneo(torneo);
+
+            // 3.- Se añade a la lista y pasa a ser el torneo actual
             _torneos.Add(torneo);
             _torneoActual = torneo;
         }
@@ -57,7 +63,15 @@ namespace TorneoFifa.Services
         /// <exception cref="ArgumentException"></exception>
         public static Torneo ObtenerTorneoActual()
         {
-            // 1.- Comprobación de que hay algún torneo registrado
+            // 1.- NUEVO (BD): al abrir la app no hay torneo en memoria: se carga el último de la BD
+            if (_torneoActual == null)
+            {
+                _torneoActual = GestionBD.CargarUltimoTorneo();
+                if (_torneoActual != null)
+                    _torneos.Add(_torneoActual);
+            }
+
+            // 2.- Comprobación de que hay algún torneo registrado
             if (_torneoActual == null)
                 throw new ArgumentException("ERROR: Primero debe registrar un torneo");
 

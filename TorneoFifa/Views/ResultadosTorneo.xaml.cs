@@ -79,6 +79,9 @@ public partial class ResultadosTorneo : ContentPage
             // 3.- Registro del ganador (el torneo comprueba que es la ronda actual)
             _torneo.RegistrarGanador(partido, ganador);
 
+            // 3.1.- Se guarda el resultado en la base de datos
+            GestionBD.GuardarPartidos(_torneo);
+
             // 4.- Se vuelve a dibujar la página con el resultado
             ActualizarVista();
         }

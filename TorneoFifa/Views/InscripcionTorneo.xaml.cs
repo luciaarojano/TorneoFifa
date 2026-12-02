@@ -79,6 +79,9 @@ public partial class InscripcionTorneo : ContentPage
             // 4.- Inscripción: el torneo comprueba plazas, que esté activo y que no esté repetido
             _torneo.InscribirParticipante(participante);
 
+            // 4.1.- Se guarda la inscripción en la base de datos
+            GestionBD.GuardarInscripcion(_torneo, participante);
+
             // 5.- Se vacían los campos y se actualiza la lista
             eGeducaand.Text = "";
             eNombre.Text = "";
@@ -119,6 +122,7 @@ public partial class InscripcionTorneo : ContentPage
 
             // Se quita al jugador cuyo usuario está en el StyleId del botón
             _torneo.EliminarParticipante(boton.StyleId);
+            GestionBD.EliminarInscripcion(_torneo, boton.StyleId);     // También se quita de la BD
             ActualizarLista();
         }
         catch (Exception error)

@@ -18,13 +18,14 @@ namespace TorneoFifa.Models
         private const int MIN_PARTICIPANTES = 2;    // Como mínimo una final (2 jugadores)
 
         // MIEMBROS PRIVADOS
+        private int _codTorneo = 0;                 // NUEVO (BD): código en la tabla TORNEOS (0 = aún no guardado)
         private TipoTorneo _nombre;                 // Navidad, SemanaSanta o FinCurso
         private string _anio = "";                  // Año como String (pizarra)
         private int _numParticipantes;              // Plazas del torneo: potencia de 2 (2^n)
         private int _numRondas;                     // Es la n de 2^n
         private bool _activo;
         private List<Participante> _participantes;  // Relación Torneo 1 -> (2,n) Participante
-        private List<Partido> _partidos;            // NUEVO (emparejamientos): partidos de la ronda 1
+        private List<Partido> _partidos;            // NUEVO (emparejamientos): partidos de todas las rondas
 
         // CONSTRUCTORES
         public Torneo(TipoTorneo nombre, string anio, int numParticipantes)
@@ -41,7 +42,33 @@ namespace TorneoFifa.Models
             _partidos = new List<Partido>();
         }
 
+        /// <summary>
+        /// NUEVO (BD): constructor para CARGAR un torneo guardado en la base de datos.
+        /// No se vuelve a validar el año porque ya se validó al registrarlo
+        /// (si no, un torneo de un año pasado no se podría volver a abrir).
+        /// </summary>
+        public Torneo(int codTorneo, TipoTorneo nombre, string anio, int numParticipantes, int numRondas, bool activo)
+        {
+            _codTorneo = codTorneo;
+            _nombre = nombre;
+            _anio = anio;
+            _numParticipantes = numParticipantes;
+            _numRondas = numRondas;
+            _activo = activo;
+            _participantes = new List<Participante>();
+            _partidos = new List<Partido>();
+        }
+
         // PROPIEDADES
+        /// <summary>
+        /// NUEVO (BD): código del torneo en la tabla TORNEOS (lo asigna GestionBD al guardarlo)
+        /// </summary>
+        public int CodTorneo
+        {
+            get { return _codTorneo; }
+            set { _codTorneo = value; }
+        }
+
         public TipoTorneo Nombre
         {
             get { return _nombre; }
@@ -116,6 +143,7 @@ namespace TorneoFifa.Models
                     if (partido.Ronda > ronda)
                         ronda = partido.Ronda;
                 }
+
                 return ronda;
             }
         }
@@ -128,15 +156,18 @@ namespace TorneoFifa.Models
             get
             {
                 // Recursos
+                Participante? campeon = null;
                 List<Partido> final;
 
-                // 1.- Si todavía no se ha llegado a la última ronda, no hay campeón
-                if (_partidos.Count == 0 || RondaActual < _numRondas)
-                    return null;
+                // Solo hay campeón si ya se ha llegado a la última ronda:
+                // es el ganador de la final (la última ronda tiene un solo partido)
+                if (_partidos.Count > 0 && RondaActual == _numRondas)
+                {
+                    final = PartidosDeRonda(RondaActual);
+                    campeon = final[0].Ganador;
+                }
 
-                // 2.- El campeón es el ganador de la final (la última ronda tiene un solo partido)
-                final = PartidosDeRonda(RondaActual);
-                return final[0].Ganador;
+                return campeon;
             }
         }
 
@@ -217,15 +248,19 @@ namespace TorneoFifa.Models
         /// <returns>El participante, o null si no está inscrito</returns>
         public Participante? BuscarParticipante(string geducaand)
         {
-            // Recorrido de la lista de participantes
-            foreach (Participante participante in _participantes)
+            // Recursos
+            Participante? encontrado = null;
+            int i = 0;
+
+            // Se recorre la lista hasta encontrarlo o llegar al final (centinela)
+            while (encontrado == null && i < _participantes.Count)
             {
-                if (Normalizar(participante.Geducaand) == Normalizar(geducaand))
-                    return participante;
+                if (Normalizar(_participantes[i].Geducaand) == Normalizar(geducaand))
+                    encontrado = _participantes[i];
+                i++;
             }
 
-            // Si se recorre toda la lista sin encontrarlo, no está inscrito
-            return null;
+            return encontrado;
         }
 
         /// <summary>
@@ -243,6 +278,7 @@ namespace TorneoFifa.Models
                 if (partido.Ronda == ronda)
                     partidosRonda.Add(partido);
             }
+
             return partidosRonda;
         }
 
@@ -255,17 +291,18 @@ namespace TorneoFifa.Models
         {
             // Recursos
             List<Partido> partidosRonda = PartidosDeRonda(ronda);
+            bool terminada = partidosRonda.Count > 0;      // Una ronda sin partidos no está terminada
+            int i = 0;
 
-            // Una ronda sin partidos no está terminada
-            if (partidosRonda.Count == 0)
-                return false;
-
-            foreach (Partido partido in partidosRonda)
+            // Se recorre hasta encontrar un partido sin ganador (centinela)
+            while (terminada && i < partidosRonda.Count)
             {
-                if (partido.Ganador == null)
-                    return false;
+                if (partidosRonda[i].Ganador == null)
+                    terminada = false;
+                i++;
             }
-            return true;
+
+            return terminada;
         }
 
         /// <summary>
@@ -274,12 +311,19 @@ namespace TorneoFifa.Models
         /// </summary>
         public bool HayResultados()
         {
-            foreach (Partido partido in _partidos)
+            // Recursos
+            bool hayResultados = false;
+            int i = 0;
+
+            // Se recorre hasta encontrar un partido jugado (centinela)
+            while (!hayResultados && i < _partidos.Count)
             {
-                if (partido.Jugador2 != null && partido.Ganador != null)
-                    return true;
+                if (_partidos[i].Jugador2 != null && _partidos[i].Ganador != null)
+                    hayResultados = true;
+                i++;
             }
-            return false;
+
+            return hayResultados;
         }
 
         /// <summary>
@@ -329,14 +373,20 @@ namespace TorneoFifa.Models
         /// <returns>true si ya existe</returns>
         private bool ExisteNombre(string nombreCompleto)
         {
-            foreach (Participante participante in _participantes)
-            {
-                if (Normalizar(participante.NombreCompleto) == Normalizar(nombreCompleto))
-                    return true;
-            }
-            return false;
-        }
+            // Recursos
+            bool existe = false;
+            int i = 0;
 
+            // Se recorre hasta encontrarlo o llegar al final (centinela)
+            while (!existe && i < _participantes.Count)
+            {
+                if (Normalizar(_participantes[i].NombreCompleto) == Normalizar(nombreCompleto))
+                    existe = true;
+                i++;
+            }
+
+            return existe;
+        }
         /// <summary>
         /// Prepara un texto para compararlo: sin espacios y en mayúsculas
         /// (ej. " lucia  Rojano" y "Lucia Rojano" quedan iguales: "LUCIAROJANO")
@@ -413,3 +463,4 @@ namespace TorneoFifa.Models
         #endregion
     }
 }
+
