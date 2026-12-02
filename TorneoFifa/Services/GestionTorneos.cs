@@ -63,7 +63,12 @@ namespace TorneoFifa.Services
         /// <exception cref="ArgumentException"></exception>
         public static Torneo ObtenerTorneoActual()
         {
-            // 1.- NUEVO (BD): al abrir la app no hay torneo en memoria: se carga el último de la BD
+            // 1.- NUEVO: si se acaba de eliminar el torneo actual y queda alguno en la lista,
+            //     pasa a ser actual el último de la lista
+            if (_torneoActual == null && _torneos.Count > 0)
+                _torneoActual = _torneos[_torneos.Count - 1];
+
+            // 1.1.- NUEVO (BD): al abrir la app no hay torneo en memoria: se carga el último de la BD
             if (_torneoActual == null)
             {
                 _torneoActual = GestionBD.CargarUltimoTorneo();
@@ -76,6 +81,33 @@ namespace TorneoFifa.Services
                 throw new ArgumentException("ERROR: Primero debe registrar un torneo");
 
             return _torneoActual;
+        }
+
+        /// <summary>
+        /// NUEVO: Elimina el torneo actual (por ejemplo si se creó con un dato mal).
+        /// Solo se puede mientras no se hayan generado los emparejamientos.
+        /// Se borra de la BD, de la lista y deja de ser el torneo actual.
+        /// </summary>
+        /// <exception cref="ArgumentException"></exception>
+        public static void EliminarTorneoActual()
+        {
+            // Recursos
+            Torneo torneo;
+
+            // 1.- Torneo actual (lanza excepción si no hay ninguno)
+            torneo = ObtenerTorneoActual();
+
+            // 2.- Comprobación de que todavía no se ha empezado a jugar
+            if (torneo.Partidos.Count > 0)
+                throw new ArgumentException("ERROR: No se puede eliminar un torneo que ya tiene emparejamientos");
+
+            // 3.- Se borra de la BD (torneo, inscripciones y partidos)
+            GestionBD.EliminarTorneo(torneo);
+
+            // 4.- Se quita de la lista y deja de haber torneo actual
+            //     (la próxima vez que se pida, pasa a ser actual el anterior, si queda alguno)
+            _torneos.Remove(torneo);
+            _torneoActual = null;
         }
 
         #endregion

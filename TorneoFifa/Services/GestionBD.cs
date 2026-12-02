@@ -160,25 +160,47 @@ namespace TorneoFifa.Services
             // Recursos
             List<TablaTorneos> torneos;
             TablaTorneos fila;
-            Torneo torneo;
+            Torneo? torneo = null;      // Se queda en null si no hay ningún torneo
             TipoTorneo tipo;
 
             // 1.- El último torneo es el de código más alto
             torneos = Conectar().Query<TablaTorneos>("SELECT * FROM TORNEOS ORDER BY cod_torneo DESC LIMIT 1");
-            if (torneos.Count == 0)
-                return null;
-            fila = torneos[0];
 
-            // 2.- Se crea el objeto Torneo con el constructor de carga
-            //     Enum.Parse convierte el texto "Navidad" en TipoTorneo.Navidad
-            tipo = (TipoTorneo)Enum.Parse(typeof(TipoTorneo), fila.Nombre);
-            torneo = new Torneo(fila.CodTorneo, tipo, fila.Anio, fila.NumParticipantes, fila.NumRondas, fila.Activo);
+            // 2.- Solo si la BD tiene algún torneo
+            if (torneos.Count > 0)
+            {
+                fila = torneos[0];
 
-            // 3.- Participantes y partidos
-            CargarParticipantes(torneo);
-            CargarPartidos(torneo);
+                // 2.1.- Se crea el objeto Torneo con el constructor de carga
+                //       Enum.Parse convierte el texto "Navidad" en TipoTorneo.Navidad
+                tipo = (TipoTorneo)Enum.Parse(typeof(TipoTorneo), fila.Nombre);
+                torneo = new Torneo(fila.CodTorneo, tipo, fila.Anio, fila.NumParticipantes, fila.NumRondas, fila.Activo);
+
+                // 2.2.- Participantes y partidos
+                CargarParticipantes(torneo);
+                CargarPartidos(torneo);
+            }
 
             return torneo;
+        }
+
+        /// <summary>
+        /// NUEVO: Elimina el torneo de la BD junto con sus inscripciones (TOR_PAR)
+        /// y sus partidos. Se borran primero las tablas que apuntan al torneo
+        /// y al final la fila de TORNEOS.
+        /// Los alumnos se quedan en PARTICIPANTES por si están en otros torneos.
+        /// </summary>
+        /// <param name="torneo">Torneo a eliminar</param>
+        public static void EliminarTorneo(Torneo torneo)
+        {
+            // 1.- Partidos del torneo
+            Conectar().Execute("DELETE FROM PARTIDOS WHERE cod_torneo = ?", torneo.CodTorneo);
+
+            // 2.- Inscripciones del torneo
+            Conectar().Execute("DELETE FROM TOR_PAR WHERE cod_torneo = ?", torneo.CodTorneo);
+
+            // 3.- El torneo
+            Conectar().Execute("DELETE FROM TORNEOS WHERE cod_torneo = ?", torneo.CodTorneo);
         }
 
         #endregion
